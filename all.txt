@@ -1,0 +1,1406 @@
+
+Key additions:
+- **RP** earned from every mission, shown in status bar
+- **Research panel** with 8 techs: 4 environment gates, deep/core drill, twin probes, efficient drill
+- **Scan gating** — blocked planets show which tech is needed, probe is "lost" on contact
+- **Destructive missions** — ~35% chance per round one appears, marked `[DESTROYS PLANET]`, high reward/RP, planet becomes permanently unusable
+- Destroyed planets stay in chart as tombstones so you feel the loss
+
+Q: oh that is getting even cooler! neat
+i like that i have to manage and combine various areas and that decisions have long lasting consequence.
+i think handling one more panel with something could be enough. what else can we add so that it intertwines with all existing systems well?
+A:
+Aye Captain!
+
+## What Intertwines Best
+
+You have: catalog shape, scan depth, tech tree, mission matching, probe economy, destruction.
+
+The gap is **nothing pushes back on you over time**. You accumulate. No pressure from the world itself.
+
+---
+
+## Best Candidate: Events
+
+Each round, one random event fires that **modifies the world state** using existing data:
+
+- **Solar flare** — all charted planets in a named sector lose one visible prop (partial data loss, you choose which to re-scan)
+- **Pirate claim** — one of your charted planets becomes locked for 3 rounds unless you pay probes to defend it
+- **Anomaly detected** — one unknown system flagged as containing guaranteed rare resource, but costs double to scan
+- **Mission deadline** — one current mission expires next round if not completed (adds urgency without new systems)
+- **Probe shortage** — next round's surface scans cost 2 probes instead of free
+
+These all pull on **existing numbers and states**. Zero new data structures needed.
+
+---
+
+## Second Candidate: Factions
+
+Three factions each have a **preference axis** (science, military, commerce). Missions belong to factions. Completing faction missions builds reputation, which unlocks exclusive tech or bonus RP multipliers. Ignoring a faction causes them to occasionally block one of your missions.
+
+---
+
+## Honest Pick
+
+**Events first.** They add pressure without adding UI. Factions add a whole new tracking dimension — save that for after events feel right.
+
+Events make your catalog feel **fragile and contested** rather than just accumulating. That matches the "long lasting consequence" feel you already like.
+
+Want me to add the event system?
+Q: no, these can come later, and on the contrary - i think we need just one more addition to ui. to make loop a bit more complex.
+can you propose something?
+
+A:
+Aye Captain!
+
+## One UI Panel Candidates
+
+Given what exists: catalog, scans, tech, missions, probe economy.
+
+**What's missing is a view of your own strategic state** — you make decisions but have no summary of where you're weak.
+
+---
+
+## Options
+
+**Star Map** — spatial grid. Planets placed on it by sector. Missions sometimes require planets from *specific sectors*. Adds positional constraint to matching without new resource types.
+
+**Probe Workshop** — you have a small fleet of named probes. Each probe has a specialty (one environment type scans cheaper). Probes wear out after N uses. You build new ones with probes-as-currency. Adds inventory management to the economy.
+
+**Expedition Log** — running history of completed missions with the planet used. Lets you see patterns in your own play. Some missions require you to have *not* used a planet recently (pristine condition requirement).
+
+---
+
+## My Pick
+
+**Probe Workshop.**
+
+It intertwines with everything:
+- Tech unlocks new probe types
+- Destructive missions consume the probe entirely
+- Environment gates become per-probe not global (heat-shield probe vs cryo probe)
+- Scan depth tied to probe quality
+- Economy tension: spend probes to build probes
+
+It makes the probe number on screen mean more — it's both currency and build material.
+Q:
+dammit youre genius - porbes are amazing, and lets replace research with marketplace - we will instead be buying components for probes.
+so, lets do this -
+probe points become fuel points
+research points remain - we'll use them as currency to get modules on our probes. 
+and we need way to buy probes
+
+implement those, lets see how it goes
+A:
+Aye Captain!
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Star Chart</title>
+<style>
+  body { font-family: monospace; background: #f5f5f0; color: #111; margin: 0; padding: 16px; font-size: 14px; }
+  h2 { margin: 0 0 8px 0; }
+  #root { display: flex; gap: 16px; flex-wrap: wrap; }
+  .panel { background: #fff; border: 1px solid #ccc; padding: 12px; min-width: 260px; flex: 1; }
+  button { font-family: monospace; font-size: 13px; cursor: pointer; padding: 4px 10px; margin: 2px; border: 1px solid #888; background: #eee; }
+  button:hover { background: #ddd; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .planet-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 8px; background: #fafafa; }
+  .planet-card.match { border-color: #4a4; background: #f0fff0; }
+  .planet-card.destroyed { border-color: #a00; background: #fff0f0; opacity: 0.6; }
+  .mission-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 8px; cursor: pointer; background: #fafafa; }
+  .mission-card.selected { border-color: #44a; background: #f0f0ff; }
+  .mission-card.destructive { border-left: 3px solid #a00; }
+  .mission-card.chained { border-left: 3px solid #a80; }
+  .probe-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 8px; background: #fafafa; }
+  .probe-card.selected-probe { border-color: #44a; background: #f0f0ff; }
+  .probe-card.worn { border-color: #a80; }
+  .probe-card.dead { opacity: 0.4; border-color: #a00; }
+  .shop-item { border: 1px solid #bbb; padding: 6px; margin-bottom: 6px; background: #fafafa; }
+  .tier-badge { display: inline-block; padding: 1px 6px; font-size: 11px; border: 1px solid #999; margin-left: 4px; }
+  .tier-S { background: #eee; }
+  .tier-D { background: #cef; }
+  .tier-C { background: #fec; }
+  .prop { display: inline-block; margin-right: 8px; }
+  .hidden-prop { display: inline-block; margin-right: 8px; color: #aaa; }
+  #status { margin-bottom: 8px; font-size: 15px; font-weight: bold; }
+  #log { font-size: 12px; color: #555; margin-top: 8px; max-height: 80px; overflow-y: auto; }
+  .req-met { color: #282; }
+  .req-unmet { color: #a22; }
+  .warn { color: #a00; font-weight: bold; }
+  .mod-tag { display: inline-block; font-size: 11px; border: 1px solid #888; padding: 0 4px; margin: 1px; background: #e8e8ff; }
+</style>
+</head>
+<body>
+<h2>Star Chart</h2>
+<div id="status"></div>
+<div id="root">
+  <div class="panel">
+    <b>Unknown Systems</b>
+    <div id="unknown-list"></div>
+  </div>
+  <div class="panel">
+    <b>Charted Planets</b>
+    <div id="charted-list"></div>
+  </div>
+  <div class="panel">
+    <b>Probes</b>
+    <div id="probe-list"></div>
+    <br>
+    <b>Marketplace</b>
+    <div id="shop-list"></div>
+  </div>
+  <div class="panel">
+    <b>Missions</b>
+    <div id="mission-list"></div>
+    <button id="btn-commit" disabled>Commit Mission</button>
+    <button id="btn-next">Next Round</button>
+  </div>
+</div>
+<div id="log"></div>
+
+<script>
+// ---- CONSTANTS ----
+
+var PROP_DEFS = {
+  atmosphere:  { values: ["none","thin","dense","toxic","oxygen-mix","methane"],
+                 gate: { "dense":"atmo-piercer", "toxic":"atmo-piercer" } },
+  gravity:     { values: ["micro","low","standard","high","crushing"] },
+  temperature: { values: ["frozen","cold","temperate","hot","inferno"],
+                 gate: { "frozen":"cryo-shell", "hot":"heat-shield", "inferno":"heat-shield" } },
+  water:       { values: ["none","ice","liquid","vapor","subsurface"] },
+  radiation:   { values: ["none","low","moderate","high","extreme"],
+                 gate: { "high":"rad-filter", "extreme":"rad-filter" } },
+  magnetic:    { values: ["none","weak","moderate","strong"] },
+  mass_class:  { values: ["dwarf","terrestrial","super-earth","giant","gas-giant"] },
+  moons:       { values: ["0","1","2","3","many"] }
+};
+var PROP_KEYS = Object.keys(PROP_DEFS);
+
+var RESOURCE_POOL = [
+  "iridium","frozen-helium3","dark-silicate","bio-polymer","magnetite-core",
+  "exotic-ice","sulfur-crystal","rare-earth-oxide","plasma-vent","deep-carbon"
+];
+
+// modules that can be installed on probes
+// type: env = environment gate bypass, scan = scan capability, util = utility
+var MODULE_DEFS = {
+  "heat-shield":    { label:"Heat Shield",     desc:"Scan hot/inferno planets",          cost:3,  type:"env" },
+  "cryo-shell":     { label:"Cryo Shell",      desc:"Scan frozen planets",               cost:3,  type:"env" },
+  "rad-filter":     { label:"Rad Filter",      desc:"Scan high/extreme rad planets",     cost:3,  type:"env" },
+  "atmo-piercer":   { label:"Atmo Piercer",    desc:"Scan dense/toxic atmo planets",     cost:3,  type:"env" },
+  "deep-drill":     { label:"Deep Drill",      desc:"Enables deep scan",                 cost:4,  type:"scan" },
+  "seismic-core":   { label:"Seismic Core",    desc:"Enables core scan (needs deep)",    cost:6,  type:"scan", requires:"deep-drill" },
+  "fuel-cell":      { label:"Fuel Cell",       desc:"-2 fuel per scan action",           cost:4,  type:"util" },
+  "wide-array":     { label:"Wide Array",      desc:"Surface scan reveals 5 props",      cost:3,  type:"util" },
+  "reinforced":     { label:"Reinforced Hull", desc:"+3 max durability",                 cost:3,  type:"util" },
+};
+
+// shop stock rotates each round, 4 items visible
+var ALL_MODULE_IDS = Object.keys(MODULE_DEFS);
+
+var MISSION_TEMPLATES = [
+  { id:"m1",  tier:1, label:"Weather Station",   reqs:[{k:"atmosphere",v:"thin"}],                                                    reward:4,  rp:1, chain:null },
+  { id:"m2",  tier:1, label:"Ice Survey",        reqs:[{k:"water",v:"ice"}],                                                          reward:4,  rp:1, chain:null },
+  { id:"m3",  tier:1, label:"Low-G Outpost",     reqs:[{k:"gravity",v:"low"}],                                                        reward:4,  rp:1, chain:null },
+  { id:"m4",  tier:1, label:"Radiation Monitor", reqs:[{k:"radiation",v:"high"}],                                                     reward:4,  rp:1, chain:null },
+  { id:"m5",  tier:1, label:"Gas Harvest",       reqs:[{k:"mass_class",v:"gas-giant"}],                                               reward:5,  rp:1, chain:null },
+  { id:"m6",  tier:2, label:"Colony Site Alpha", reqs:[{k:"atmosphere",v:"oxygen-mix"},{k:"water",v:"liquid"}],                       reward:9,  rp:2, chain:null },
+  { id:"m7",  tier:2, label:"Thermal Drill",     reqs:[{k:"temperature",v:"hot"},{k:"mass_class",v:"terrestrial"}],                   reward:8,  rp:2, chain:null },
+  { id:"m8",  tier:2, label:"Magnetic Lab",      reqs:[{k:"magnetic",v:"strong"},{k:"radiation",v:"low"}],                            reward:8,  rp:2, chain:null },
+  { id:"m9",  tier:2, label:"Moon Base",         reqs:[{k:"moons",v:"many"},{k:"gravity",v:"standard"}],                             reward:9,  rp:2, chain:null },
+  { id:"m10", tier:3, label:"Terraforming Prep", reqs:[{k:"atmosphere",v:"thin"},{k:"water",v:"ice"},{k:"gravity",v:"low"}],          reward:16, rp:3, chain:null, needDeep:true },
+  { id:"m11", tier:3, label:"Biosphere Search",  reqs:[{k:"atmosphere",v:"oxygen-mix"},{k:"water",v:"liquid"},{k:"temperature",v:"temperate"}], reward:19, rp:3, chain:null, needDeep:true },
+  { id:"m12", tier:3, label:"Relay Network",     reqs:[{k:"magnetic",v:"moderate"},{k:"radiation",v:"none"}],                        reward:13, rp:3, chain:"m8",  needDeep:true },
+  { id:"m13", tier:3, label:"Deep Core Tap",     reqs:[{k:"mass_class",v:"super-earth"},{k:"temperature",v:"hot"}],                   reward:15, rp:3, chain:"m7",  needDeep:true, needCore:true },
+  { id:"m14", tier:4, label:"Exotic Extraction", reqs:[{k:"resource",v:"iridium"}],                                                   reward:22, rp:4, chain:null, needCore:true },
+  { id:"m15", tier:4, label:"Helium-3 Harvest",  reqs:[{k:"resource",v:"frozen-helium3"}],                                            reward:22, rp:4, chain:null, needCore:true },
+  { id:"m16", tier:4, label:"Bio-Polymer Farm",  reqs:[{k:"resource",v:"bio-polymer"}],                                               reward:24, rp:4, chain:null, needCore:true },
+  { id:"d1",  tier:2, label:"NOVA TRIGGER",      reqs:[{k:"mass_class",v:"gas-giant"}],                                               reward:20, rp:4, chain:null, destructive:true },
+  { id:"d2",  tier:2, label:"MASS DRIVER TEST",  reqs:[{k:"gravity",v:"high"}],                                                       reward:17, rp:3, chain:null, destructive:true },
+  { id:"d3",  tier:3, label:"SINGULARITY DRILL", reqs:[{k:"mass_class",v:"super-earth"},{k:"temperature",v:"inferno"}],               reward:30, rp:5, chain:null, destructive:true, needDeep:true },
+  { id:"d4",  tier:3, label:"ANTIMATTER HARVEST",reqs:[{k:"radiation",v:"extreme"},{k:"magnetic",v:"strong"}],                        reward:27, rp:5, chain:null, destructive:true, needDeep:true },
+];
+
+var PROBE_NAMES = ["Alpha","Beta","Gamma","Delta","Epsilon","Zeta","Eta","Theta","Iota","Kappa","Lambda","Mu"];
+var _probeNameIdx = 0;
+function nextProbeName() { return PROBE_NAMES[_probeNameIdx++ % PROBE_NAMES.length]; }
+
+var PLANET_NAMES = ["Aethon","Brix","Calyx","Dorn","Eryx","Feln","Grath","Hova","Ixon","Jura",
+  "Keld","Lorn","Mave","Nox","Oryn","Peth","Quen","Rast","Sova","Teln","Uvex","Vorn","Weth","Xal","Yorn","Zeph",
+  "Arkon","Bleth","Cryn","Davel","Estor","Frix","Graven","Heln","Ivar","Jorath","Kaven","Lorex","Miren","Navel"];
+var _nameIdx = 0;
+var _pid = 0;
+
+function uid() { return ++_pid; }
+function nextPlanetName() { return PLANET_NAMES[_nameIdx++ % PLANET_NAMES.length] + "-" + (Math.floor(Math.random()*90)+10); }
+function randFrom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(arr) {
+  for(var i=arr.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var t=arr[i];arr[i]=arr[j];arr[j]=t;
+  }
+  return arr;
+}
+
+// ---- STATE ----
+var state = {
+  fuel: 20,       // was probes - now fuel for probe actions
+  rp: 4,          // research points - currency for modules
+  score: 0,
+  round: 1,
+  unknown: [],
+  charted: [],
+  destroyed: [],
+  missions: [],
+  selected: null,          // selected mission id
+  selectedProbe: null,     // selected probe id for scanning
+  completedMissions: [],
+  usedPlanets: {},
+  probes: [],              // fleet
+  shopStock: [],           // current module ids in shop
+  log: []
+};
+
+// probe: { id, name, modules:[], durability, maxDurability, busy:false }
+function makeProbe(free) {
+  return {
+    id: uid(),
+    name: nextProbeName(),
+    modules: [],
+    durability: 5,
+    maxDurability: 5,
+    busy: false
+  };
+}
+
+function probeHas(probe, modId) { return probe.modules.indexOf(modId) >= 0; }
+
+function probeScanCost(probe, scanType) {
+  // scanType: "surface"=2, "deep"=5, "core"=20, reduced by fuel-cell
+  var base = scanType === "surface" ? 2 : scanType === "deep" ? 5 : 20;
+  if(probeHas(probe, "fuel-cell")) base = Math.max(1, base - 2);
+  return base;
+}
+
+function probeSurfaceReveal(probe) {
+  return probeHas(probe, "wide-array") ? 5 : 3;
+}
+
+function probeCanEnv(probe, planet) {
+  var blocked = false;
+  PROP_KEYS.forEach(function(k) {
+    var gate = PROP_DEFS[k].gate;
+    if(!gate) return;
+    var val = planet.props[k];
+    if(gate[val] && !probeHas(probe, gate[val])) blocked = true;
+  });
+  return !blocked;
+}
+
+function probeEnvBlockReasons(probe, planet) {
+  var reasons = [];
+  PROP_KEYS.forEach(function(k) {
+    var gate = PROP_DEFS[k].gate;
+    if(!gate) return;
+    var val = planet.props[k];
+    if(gate[val] && !probeHas(probe, gate[val])) {
+      reasons.push(MODULE_DEFS[gate[val]].label);
+    }
+  });
+  return reasons;
+}
+
+function generatePlanet() {
+  var props = {};
+  PROP_KEYS.forEach(function(k) { props[k] = randFrom(PROP_DEFS[k].values); });
+  return { id: uid(), name: nextPlanetName(), props: props, resource: randFrom(RESOURCE_POOL), scanTier: 0, visibleProps: {} };
+}
+
+function doSurfaceScanWith(probe, planet) {
+  var keys = PROP_KEYS.slice();
+  shuffle(keys);
+  var count = probeSurfaceReveal(probe);
+  var visible = {};
+  keys.slice(0, count).forEach(function(k){ visible[k] = planet.props[k]; });
+  planet.visibleProps = visible;
+  planet.scanTier = 0;
+  planet.scannedBy = probe.id;
+}
+
+function doDeepScanWith(probe, planet) {
+  var visible = {};
+  PROP_KEYS.forEach(function(k){ visible[k] = planet.props[k]; });
+  planet.visibleProps = visible;
+  planet.scanTier = 1;
+}
+
+function doCoreScanWith(probe, planet) {
+  var visible = {};
+  PROP_KEYS.forEach(function(k){ visible[k] = planet.props[k]; });
+  visible["resource"] = planet.resource;
+  planet.visibleProps = visible;
+  planet.scanTier = 2;
+}
+
+function damageProbe(probe, amount) {
+  probe.durability -= amount;
+  if(probe.durability <= 0) {
+    probe.durability = 0;
+    probe.busy = false;
+    addLog("!! Probe " + probe.name + " destroyed.");
+  }
+}
+
+function planetValidForMission(planet, mission) {
+  if(state.destroyed.indexOf(planet.id) >= 0) return false;
+  if(state.usedPlanets[planet.id] && state.usedPlanets[planet.id] > state.round) return false;
+  if(mission.needDeep && planet.scanTier < 1) return false;
+  if(mission.needCore && planet.scanTier < 2) return false;
+  return mission.reqs.every(function(r){ return planet.visibleProps[r.k] === r.v; });
+}
+
+function buildMissionPool(round) {
+  var normal = MISSION_TEMPLATES.filter(function(m){
+    if(m.destructive) return false;
+    if(state.completedMissions.indexOf(m.id) >= 0) return false;
+    if(m.chain && state.completedMissions.indexOf(m.chain) < 0) return false;
+    if(m.tier === 4 && round < 4) return false;
+    if(m.tier === 3 && round < 3) return false;
+    if(m.tier === 2 && round < 2) return false;
+    return true;
+  });
+  var destructive = MISSION_TEMPLATES.filter(function(m){
+    if(!m.destructive) return false;
+    if(state.completedMissions.indexOf(m.id) >= 0) return false;
+    if(m.tier === 3 && round < 3) return false;
+    return true;
+  });
+
+  var pool = [];
+  var t1 = normal.filter(function(m){return m.tier===1;});
+  if(t1.length) pool.push(randFrom(t1));
+  shuffle(normal);
+  normal.forEach(function(m){ if(pool.length < 4 && pool.indexOf(m)<0) pool.push(m); });
+  if(destructive.length && Math.random() < 0.35) {
+    var d = randFrom(destructive);
+    if(pool.length >= 4) pool[3] = d; else pool.push(d);
+  }
+  return pool;
+}
+
+function buildShopStock() {
+  var ids = ALL_MODULE_IDS.slice();
+  shuffle(ids);
+  state.shopStock = ids.slice(0, 5);
+}
+
+// ---- INIT ----
+function init() {
+  // start with 2 basic probes
+  state.probes.push(makeProbe());
+  state.probes.push(makeProbe());
+  state.selectedProbe = state.probes[0].id;
+  state.unknown = [0,1,2,3,4].map(function(){ return {id:uid(), name:nextPlanetName()}; });
+  state.missions = buildMissionPool(1);
+  buildShopStock();
+  render();
+}
+
+function addLog(msg) {
+  state.log.unshift(msg);
+  if(state.log.length > 20) state.log.pop();
+}
+
+function getProbe(id) { return state.probes.find(function(p){return p.id===id;}); }
+function getSelectedProbe() { return state.selectedProbe ? getProbe(state.selectedProbe) : null; }
+
+// ---- ACTIONS ----
+
+function doSelectProbe(probeId) {
+  state.selectedProbe = probeId;
+  render();
+}
+
+function doSurfaceScan(unknownId) {
+  var probe = getSelectedProbe();
+  if(!probe || probe.durability <= 0) { addLog("Select a functional probe first."); render(); return; }
+  var idx = -1;
+  state.unknown.forEach(function(u,i){ if(u.id===unknownId) idx=i; });
+  if(idx < 0) return;
+  var u = state.unknown[idx];
+  var planet = generatePlanet();
+  planet.id = u.id;
+  planet.name = u.name;
+
+  var cost = probeScanCost(probe, "surface");
+  if(state.fuel < cost) { addLog("Need " + cost + " fuel for surface scan."); render(); return; }
+
+  if(!probeCanEnv(probe, planet)) {
+    var reasons = probeEnvBlockReasons(probe, planet);
+    planet.visibleProps = {};
+    planet.scanTier = -1;
+    state.unknown.splice(idx, 1);
+    state.charted.push(planet);
+    state.fuel -= cost;
+    damageProbe(probe, 1);
+    addLog("Probe " + probe.name + " damaged at " + planet.name + ": needs " + reasons.join(", ") + ". -" + cost + " fuel.");
+    render();
+    return;
+  }
+
+  state.fuel -= cost;
+  doSurfaceScanWith(probe, planet);
+  damageProbe(probe, 1);
+  state.unknown.splice(idx, 1);
+  state.charted.push(planet);
+  addLog("Probe " + probe.name + " scanned " + planet.name + " (surface, " + probeSurfaceReveal(probe) + " props). -" + cost + " fuel.");
+  render();
+}
+
+function doDeepScan(planetId) {
+  var probe = getSelectedProbe();
+  if(!probe || probe.durability <= 0) { addLog("Select a functional probe first."); render(); return; }
+  if(!probeHas(probe, "deep-drill")) { addLog("Probe " + probe.name + " needs Deep Drill module."); render(); return; }
+  var planet = state.charted.find(function(p){return p.id===planetId;});
+  if(!planet || planet.scanTier < 0 || planet.scanTier >= 1) return;
+  var cost = probeScanCost(probe, "deep");
+  if(state.fuel < cost) { addLog("Need " + cost + " fuel."); render(); return; }
+  state.fuel -= cost;
+  doDeepScanWith(probe, planet);
+  damageProbe(probe, 1);
+  addLog("Probe " + probe.name + " deep scan: " + planet.name + ". -" + cost + " fuel.");
+  render();
+}
+
+function doCoreScan(planetId) {
+  var probe = getSelectedProbe();
+  if(!probe || probe.durability <= 0) { addLog("Select a functional probe first."); render(); return; }
+  if(!probeHas(probe, "seismic-core")) { addLog("Probe " + probe.name + " needs Seismic Core module."); render(); return; }
+  var planet = state.charted.find(function(p){return p.id===planetId;});
+  if(!planet || planet.scanTier < 1) { addLog("Need deep scan first."); render(); return; }
+  if(planet.scanTier >= 2) return;
+  var cost = probeScanCost(probe, "core");
+  if(state.fuel < cost) { addLog("Need " + cost + " fuel."); render(); return; }
+  state.fuel -= cost;
+  doCoreScanWith(probe, planet);
+  damageProbe(probe, 2);
+  addLog("Probe " + probe.name + " core scan: " + planet.name + " resource=" + planet.resource + ". -" + cost + " fuel.");
+  render();
+}
+
+function doRepairProbe(probeId) {
+  var probe = getProbe(probeId);
+  if(!probe) return;
+  var missing = probe.maxDurability - probe.durability;
+  if(missing <= 0) { addLog("Probe " + probe.name + " already at full durability."); render(); return; }
+  var cost = missing; // 1 fuel per durability point
+  if(state.fuel < cost) { addLog("Need " + cost + " fuel to repair " + probe.name + "."); render(); return; }
+  state.fuel -= cost;
+  probe.durability = probe.maxDurability;
+  addLog("Repaired probe " + probe.name + ". -" + cost + " fuel.");
+  render();
+}
+
+function doBuyProbe() {
+  var cost = 8;
+  if(state.fuel < cost) { addLog("Need " + cost + " fuel to build new probe."); render(); return; }
+  state.fuel -= cost;
+  var p = makeProbe();
+  state.probes.push(p);
+  addLog("Built new probe: " + p.name + ". -" + cost + " fuel.");
+  render();
+}
+
+function doBuyModule(modId, probeId) {
+  var mod = MODULE_DEFS[modId];
+  if(!mod) return;
+  var probe = getProbe(probeId);
+  if(!probe) return;
+  if(probeHas(probe, modId)) { addLog("Probe " + probe.name + " already has " + mod.label + "."); render(); return; }
+  if(mod.requires && !probeHas(probe, mod.requires)) {
+    addLog(mod.label + " requires " + MODULE_DEFS[mod.requires].label + " on same probe."); render(); return;
+  }
+  if(state.rp < mod.cost) { addLog("Need " + mod.cost + " RP for " + mod.label + "."); render(); return; }
+  state.rp -= mod.cost;
+  probe.modules.push(modId);
+  if(modId === "reinforced") { probe.maxDurability += 3; probe.durability += 3; }
+  addLog("Installed " + mod.label + " on probe " + probe.name + ". -" + mod.cost + " RP.");
+  render();
+}
+
+function doSelectMission(missionId) {
+  state.selected = (state.selected === missionId) ? null : missionId;
+  render();
+}
+
+function doCommit() {
+  if(!state.selected) return;
+  var mission = state.missions.find(function(m){return m.id===state.selected;});
+  if(!mission) return;
+  var valid = state.charted.filter(function(p){ return planetValidForMission(p, mission); });
+  if(!valid.length) { addLog("No valid planet for: " + mission.label); render(); return; }
+  var chosen = valid[0];
+
+  if(mission.destructive) {
+    state.destroyed.push(chosen.id);
+    addLog("!! " + chosen.name + " DESTROYED — " + mission.label);
+  } else {
+    state.usedPlanets[chosen.id] = state.round + 2;
+  }
+
+  state.completedMissions.push(mission.id);
+  state.score += mission.reward;
+  state.fuel += mission.reward;
+  state.rp += mission.rp;
+  addLog("Mission complete: " + mission.label + " | +" + mission.reward + " fuel, +" + mission.rp + " RP");
+  state.missions = state.missions.filter(function(m){return m.id!==mission.id;});
+  state.selected = null;
+  state.unknown.push({id:uid(), name:nextPlanetName()});
+  render();
+}
+
+function doNextRound() {
+  state.round++;
+  state.missions = buildMissionPool(state.round);
+  state.selected = null;
+  state.unknown.push({id:uid(), name:nextPlanetName()});
+  state.unknown.push({id:uid(), name:nextPlanetName()});
+  buildShopStock();
+  addLog("--- Round " + state.round + " ---");
+  render();
+}
+
+// ---- RENDER ----
+function render() {
+  document.getElementById("status").textContent =
+    "Round: " + state.round + "   Fuel: " + state.fuel + "   RP: " + state.rp + "   Score: " + state.score;
+  renderUnknown();
+  renderCharted();
+  renderProbes();
+  renderMissions();
+  renderLog();
+}
+
+function renderUnknown() {
+  var el = document.getElementById("unknown-list");
+  var probe = getSelectedProbe();
+  var probeOk = probe && probe.durability > 0;
+  el.innerHTML = state.unknown.map(function(u){
+    var cost = probe ? probeScanCost(probe, "surface") : 2;
+    return '<div class="planet-card"><b>' + u.name + '</b><br>' +
+      '<button onclick="doSurfaceScan(' + u.id + ')" ' + (!probeOk||state.fuel<cost?"disabled":"") + '>Scan (' + cost + ' fuel)</button>' +
+    '</div>';
+  }).join("") || "<i>none</i>";
+}
+
+function renderCharted() {
+  var el = document.getElementById("charted-list");
+  if(!state.charted.length) { el.innerHTML = "<i>none</i>"; return; }
+  var selMission = state.selected ? state.missions.find(function(m){return m.id===state.selected;}) : null;
+  var probe = getSelectedProbe();
+  var probeOk = probe && probe.durability > 0;
+
+  el.innerHTML = state.charted.map(function(p){
+    var isDestroyed = state.destroyed.indexOf(p.id) >= 0;
+    var isBlocked = p.scanTier === -1;
+    var isMatch = !isDestroyed && !isBlocked && selMission && planetValidForMission(p, selMission);
+    var locked = !isDestroyed && state.usedPlanets[p.id] && state.usedPlanets[p.id] > state.round;
+
+    var tierLabel = isDestroyed ? "DESTROYED" : isBlocked ? "BLOCKED" : ["SURFACE","DEEP","CORE"][p.scanTier];
+    var tierClass = isDestroyed ? "" : isBlocked ? "" : ["tier-S","tier-D","tier-C"][p.scanTier];
+
+    var propsHtml = "";
+    if(isBlocked) {
+      propsHtml = '<span style="color:#a00">Blocked — rescan with correct modules</span>';
+    } else if(isDestroyed) {
+      propsHtml = '<span style="color:#a00">Destroyed.</span>';
+    } else {
+      propsHtml = PROP_KEYS.map(function(k){
+        if(p.visibleProps[k]) return '<span class="prop"><b>' + k + ':</b> ' + p.visibleProps[k] + '</span>';
+        return '<span class="hidden-prop">' + k + ':?</span>';
+      }).join("");
+      if(p.visibleProps["resource"]) propsHtml += '<span class="prop"><b>resource:</b> ' + p.visibleProps["resource"] + '</span>';
+    }
+
+    var scanBtns = "";
+    if(!isDestroyed && !isBlocked && probeOk) {
+      if(p.scanTier === 0) {
+        var dc = probe ? probeScanCost(probe, "deep") : 5;
+        var canDeep = probe && probeHas(probe, "deep-drill") && state.fuel >= dc;
+        scanBtns = '<button onclick="doDeepScan(' + p.id + ')" ' + (!canDeep?"disabled":"") + '>Deep (' + dc + ')</button>';
+      }
+      if(p.scanTier === 1) {
+        var cc = probe ? probeScanCost(probe, "core") : 20;
+        var canCore = probe && probeHas(probe, "seismic-core") && state.fuel >= cc;
+        scanBtns = '<button onclick="doCoreScan(' + p.id + ')" ' + (!canCore?"disabled":"") + '>Core (' + cc + ')</button>';
+      }
+    }
+
+    var cardCls = "planet-card" + (isMatch?" match":"") + (isDestroyed?" destroyed":"");
+    return '<div class="' + cardCls + '">' +
+      '<b>' + p.name + '</b><span class="tier-badge ' + tierClass + '">' + tierLabel + '</span>' +
+      (locked ? ' <span style="color:#a60">[in use]</span>' : '') +
+      (isMatch ? ' <span style="color:#282"> ✓</span>' : '') +
+      '<br>' + propsHtml + (scanBtns ? '<br>' + scanBtns : '') +
+    '</div>';
+  }).join("");
+}
+
+function renderProbes() {
+  var probeEl = document.getElementById("probe-list");
+  probeEl.innerHTML = state.probes.map(function(probe){
+    var isDead = probe.durability <= 0;
+    var isSel = state.selectedProbe === probe.id;
+    var cls = "probe-card" + (isSel?" selected-probe":"") + (isDead?" dead":probe.durability < probe.maxDurability?" worn":"");
+    var durBar = "";
+    for(var i=0;i<probe.maxDurability;i++) durBar += (i < probe.durability ? "█" : "░");
+    var modsHtml = probe.modules.length
+      ? probe.modules.map(function(m){ return '<span class="mod-tag">' + MODULE_DEFS[m].label + '</span>'; }).join("")
+      : '<span style="color:#aaa">no modules</span>';
+
+    var repairCost = probe.maxDurability - probe.durability;
+    var repairBtn = (!isDead && repairCost > 0)
+      ? '<button onclick="doRepairProbe(' + probe.id + ')" ' + (state.fuel<repairCost?"disabled":"") + '>Repair (' + repairCost + ' fuel)</button>'
+      : '';
+
+    return '<div class="' + cls + '" onclick="doSelectProbe(' + probe.id + ')">' +
+      '<b>' + probe.name + '</b>' + (isSel?' <span style="color:#44a">[active]</span>':'') +
+      (isDead?' <span style="color:#a00">[DEAD]</span>':'') +
+      '<br>Durability: ' + durBar + ' ' + probe.durability + '/' + probe.maxDurability +
+      '<br>' + modsHtml +
+      (repairBtn ? '<br>' + repairBtn : '') +
+    '</div>';
+  }).join("");
+
+  // buy probe button + shop
+  var shopEl = document.getElementById("shop-list");
+  var probe = getSelectedProbe();
+  var buyProbeBtn = '<button onclick="doBuyProbe()" ' + (state.fuel<8?"disabled":"") + '>Build New Probe (8 fuel)</button><br><br>';
+
+  var shopHtml = state.shopStock.map(function(modId){
+    var mod = MODULE_DEFS[modId];
+    var canBuy = probe && !probeHas(probe, modId) && state.rp >= mod.cost &&
+      (!mod.requires || probeHas(probe, mod.requires));
+    var alreadyHas = probe && probeHas(probe, modId);
+    var reqNote = mod.requires && probe && !probeHas(probe, mod.requires)
+      ? ' <span style="color:#a60">[needs ' + MODULE_DEFS[mod.requires].label + ']</span>' : '';
+    return '<div class="shop-item">' +
+      '<b>' + mod.label + '</b> <span style="color:#55a">(' + mod.cost + ' RP)</span>' + reqNote +
+      '<br><span style="color:#555">' + mod.desc + '</span><br>' +
+      (alreadyHas
+        ? '<span style="color:#4a4">✓ installed</span>'
+        : '<button onclick="doBuyModule(\'' + modId + '\',' + (probe?probe.id:0) + ')" ' + (!canBuy?"disabled":"") + '>Install on ' + (probe?probe.name:"—") + '</button>') +
+    '</div>';
+  }).join("");
+
+  shopEl.innerHTML = buyProbeBtn + shopHtml;
+}
+
+function renderMissions() {
+  var el = document.getElementById("mission-list");
+  el.innerHTML = state.missions.map(function(m){
+    var isSel = state.selected === m.id;
+    var chainNote = m.chain ? ' <span style="color:#a80">[chain]</span>' : '';
+    var deepNote = m.needDeep ? ' <span style="color:#55a">[deep]</span>' : '';
+    var coreNote = m.needCore ? ' <span style="color:#a55">[core]</span>' : '';
+    var destNote = m.destructive ? ' <span class="warn">[DESTROYS]</span>' : '';
+    var reqsHtml = m.reqs.map(function(r){
+      var met = state.charted.some(function(p){ return planetValidForMission(p, m) && p.visibleProps[r.k]===r.v; });
+      return '<span class="' + (met?"req-met":"req-unmet") + '">' + r.k + '=' + r.v + '</span>';
+    }).join(", ");
+    var cls = "mission-card" + (isSel?" selected":"") + (m.chain?" chained":"") + (m.destructive?" destructive":"");
+    return '<div class="' + cls + '" onclick="doSelectMission(\'' + m.id + '\')">' +
+      '<b>T' + m.tier + ' ' + m.label + '</b>' + chainNote + deepNote + coreNote + destNote +
+      ' <span style="color:#282">+' + m.reward + 'f</span> <span style="color:#55a">+' + m.rp + 'RP</span><br>' +
+      reqsHtml +
+    '</div>';
+  }).join("");
+
+  var canCommit = false;
+  if(state.selected) {
+    var m = state.missions.find(function(x){return x.id===state.selected;});
+    if(m) canCommit = state.charted.some(function(p){ return planetValidForMission(p, m); });
+  }
+  document.getElementById("btn-commit").disabled = !canCommit;
+}
+
+function renderLog() {
+  document.getElementById("log").innerHTML = state.log.join("<br>");
+}
+
+document.getElementById("btn-commit").onclick = doCommit;
+document.getElementById("btn-next").onclick = doNextRound;
+
+init();
+</script>
+</body>
+</html>
+```
+
+Key changes:
+- **Fuel** replaces probes as the universal currency (surface scan costs 2, deep 5, core 20)
+- **RP** is now module purchase currency only
+- **Probe fleet** — click a probe to make it active, all scans use the active probe
+- **Modules are per-probe** — heat shield on Alpha doesn't help Beta
+- **Durability** — each scan costs 1 durability (core costs 2), repair costs fuel equal to missing durability
+- **Build new probe** costs 8 fuel
+- **Shop** rotates 5 modules each round, installs onto currently selected probe
+- **Fuel Cell** module reduces scan costs by 2 on that probe
+- **Wide Array** reveals 5 props on surface scan instead of 3
+- **Reinforced Hull** adds +3 max durability
+
+Q: niceee, that is very good, and likely enough for main loop.
+lets fix few bugs and adjust ui.
+i would like to see some 'outfit' like we are selecting this probe and this planet for this mission.
+so they all should be on three nearby panels.
+lets do this:
+on left panel:
+missions on top, planets to scan on bottom.
+
+when mission selected show valid planets at the top of the list
+
+fix bug when some planets dont show what correct modules are needed:
+Calyx-88BLOCKED
+Blocked — rescan with correct modules
+
+remove destroyed probes from the list
+A:
+Aye Captain!
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Star Chart</title>
+<style>
+  body { font-family: monospace; background: #f5f5f0; color: #111; margin: 0; padding: 16px; font-size: 14px; }
+  h2 { margin: 0 0 8px 0; }
+  #root { display: flex; gap: 16px; }
+  .panel { background: #fff; border: 1px solid #ccc; padding: 12px; min-width: 240px; flex: 1; overflow-y: auto; max-height: 90vh; }
+  button { font-family: monospace; font-size: 13px; cursor: pointer; padding: 4px 10px; margin: 2px; border: 1px solid #888; background: #eee; }
+  button:hover { background: #ddd; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .planet-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 6px; background: #fafafa; }
+  .planet-card.match { border-color: #4a4; background: #f0fff0; }
+  .planet-card.destroyed { border-color: #a00; background: #fff0f0; opacity: 0.6; }
+  .planet-card.blocked { border-color: #a60; background: #fff8f0; }
+  .mission-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 6px; cursor: pointer; background: #fafafa; }
+  .mission-card.selected { border-color: #44a; background: #f0f0ff; }
+  .mission-card.destructive { border-left: 3px solid #a00; }
+  .mission-card.chained { border-left: 3px solid #a80; }
+  .probe-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 6px; cursor: pointer; background: #fafafa; }
+  .probe-card.selected-probe { border-color: #44a; background: #f0f0ff; }
+  .probe-card.worn { border-color: #a80; }
+  .shop-item { border: 1px solid #bbb; padding: 6px; margin-bottom: 6px; background: #fafafa; }
+  .tier-badge { display: inline-block; padding: 1px 6px; font-size: 11px; border: 1px solid #999; margin-left: 4px; }
+  .prop { display: inline-block; margin-right: 8px; }
+  .hidden-prop { display: inline-block; margin-right: 8px; color: #aaa; }
+  #status { margin-bottom: 10px; font-size: 15px; font-weight: bold; padding: 6px; background: #fff; border: 1px solid #ccc; }
+  #log { font-size: 12px; color: #555; margin-top: 8px; max-height: 80px; overflow-y: auto; border-top: 1px solid #ddd; padding-top: 6px; }
+  .req-met { color: #282; }
+  .req-unmet { color: #a22; }
+  .warn { color: #a00; font-weight: bold; }
+  .mod-tag { display: inline-block; font-size: 11px; border: 1px solid #888; padding: 0 4px; margin: 1px; background: #e8e8ff; }
+  .section-label { font-weight: bold; margin: 10px 0 6px 0; border-bottom: 1px solid #ddd; padding-bottom: 2px; }
+  .divider { border: none; border-top: 1px solid #ddd; margin: 10px 0; }
+  .unknown-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 6px; background: #fafafa; }
+  .commit-bar { margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<h2>Star Chart</h2>
+<div id="status"></div>
+<div id="root">
+
+  <!-- LEFT: Missions + Planets -->
+  <div class="panel" style="min-width:300px; max-width:340px;">
+    <div class="section-label">Missions</div>
+    <div id="mission-list"></div>
+    <div class="commit-bar">
+      <button id="btn-commit" disabled>Commit Mission</button>
+      <button id="btn-next">Next Round</button>
+    </div>
+    <hr class="divider">
+    <div class="section-label">Planets</div>
+    <div id="planet-list"></div>
+  </div>
+
+  <!-- MIDDLE: Probe Fleet -->
+  <div class="panel" style="min-width:240px; max-width:280px;">
+    <div class="section-label">Probe Fleet</div>
+    <div id="probe-list"></div>
+    <hr class="divider">
+    <div class="section-label">Marketplace</div>
+    <div id="shop-list"></div>
+  </div>
+
+  <!-- RIGHT: Unknown Systems -->
+  <div class="panel" style="min-width:200px; max-width:240px;">
+    <div class="section-label">Unknown Systems</div>
+    <div id="unknown-list"></div>
+  </div>
+
+</div>
+<div id="log"></div>
+
+<script>
+var PROP_DEFS = {
+  atmosphere:  { values: ["none","thin","dense","toxic","oxygen-mix","methane"],
+                 gate: { "dense":"atmo-piercer", "toxic":"atmo-piercer" } },
+  gravity:     { values: ["micro","low","standard","high","crushing"] },
+  temperature: { values: ["frozen","cold","temperate","hot","inferno"],
+                 gate: { "frozen":"cryo-shell", "hot":"heat-shield", "inferno":"heat-shield" } },
+  water:       { values: ["none","ice","liquid","vapor","subsurface"] },
+  radiation:   { values: ["none","low","moderate","high","extreme"],
+                 gate: { "high":"rad-filter", "extreme":"rad-filter" } },
+  magnetic:    { values: ["none","weak","moderate","strong"] },
+  mass_class:  { values: ["dwarf","terrestrial","super-earth","giant","gas-giant"] },
+  moons:       { values: ["0","1","2","3","many"] }
+};
+var PROP_KEYS = Object.keys(PROP_DEFS);
+
+var RESOURCE_POOL = [
+  "iridium","frozen-helium3","dark-silicate","bio-polymer","magnetite-core",
+  "exotic-ice","sulfur-crystal","rare-earth-oxide","plasma-vent","deep-carbon"
+];
+
+var MODULE_DEFS = {
+  "heat-shield":  { label:"Heat Shield",     desc:"Scan hot/inferno planets",         cost:3, type:"env" },
+  "cryo-shell":   { label:"Cryo Shell",      desc:"Scan frozen planets",              cost:3, type:"env" },
+  "rad-filter":   { label:"Rad Filter",      desc:"Scan high/extreme rad planets",    cost:3, type:"env" },
+  "atmo-piercer": { label:"Atmo Piercer",    desc:"Scan dense/toxic atmo planets",    cost:3, type:"env" },
+  "deep-drill":   { label:"Deep Drill",      desc:"Enables deep scan",                cost:4, type:"scan" },
+  "seismic-core": { label:"Seismic Core",    desc:"Enables core scan (needs deep)",   cost:6, type:"scan", requires:"deep-drill" },
+  "fuel-cell":    { label:"Fuel Cell",       desc:"-2 fuel per scan action",          cost:4, type:"util" },
+  "wide-array":   { label:"Wide Array",      desc:"Surface scan reveals 5 props",     cost:3, type:"util" },
+  "reinforced":   { label:"Reinforced Hull", desc:"+3 max durability",                cost:3, type:"util" },
+};
+var ALL_MODULE_IDS = Object.keys(MODULE_DEFS);
+
+var MISSION_TEMPLATES = [
+  { id:"m1",  tier:1, label:"Weather Station",   reqs:[{k:"atmosphere",v:"thin"}],                                                                    reward:4,  rp:1 },
+  { id:"m2",  tier:1, label:"Ice Survey",        reqs:[{k:"water",v:"ice"}],                                                                          reward:4,  rp:1 },
+  { id:"m3",  tier:1, label:"Low-G Outpost",     reqs:[{k:"gravity",v:"low"}],                                                                        reward:4,  rp:1 },
+  { id:"m4",  tier:1, label:"Radiation Monitor", reqs:[{k:"radiation",v:"high"}],                                                                     reward:4,  rp:1 },
+  { id:"m5",  tier:1, label:"Gas Harvest",       reqs:[{k:"mass_class",v:"gas-giant"}],                                                               reward:5,  rp:1 },
+  { id:"m6",  tier:2, label:"Colony Site Alpha", reqs:[{k:"atmosphere",v:"oxygen-mix"},{k:"water",v:"liquid"}],                                       reward:9,  rp:2 },
+  { id:"m7",  tier:2, label:"Thermal Drill",     reqs:[{k:"temperature",v:"hot"},{k:"mass_class",v:"terrestrial"}],                                   reward:8,  rp:2 },
+  { id:"m8",  tier:2, label:"Magnetic Lab",      reqs:[{k:"magnetic",v:"strong"},{k:"radiation",v:"low"}],                                            reward:8,  rp:2 },
+  { id:"m9",  tier:2, label:"Moon Base",         reqs:[{k:"moons",v:"many"},{k:"gravity",v:"standard"}],                                             reward:9,  rp:2 },
+  { id:"m10", tier:3, label:"Terraforming Prep", reqs:[{k:"atmosphere",v:"thin"},{k:"water",v:"ice"},{k:"gravity",v:"low"}],                          reward:16, rp:3, needDeep:true },
+  { id:"m11", tier:3, label:"Biosphere Search",  reqs:[{k:"atmosphere",v:"oxygen-mix"},{k:"water",v:"liquid"},{k:"temperature",v:"temperate"}],       reward:19, rp:3, needDeep:true },
+  { id:"m12", tier:3, label:"Relay Network",     reqs:[{k:"magnetic",v:"moderate"},{k:"radiation",v:"none"}],                                        reward:13, rp:3, chain:"m8", needDeep:true },
+  { id:"m13", tier:3, label:"Deep Core Tap",     reqs:[{k:"mass_class",v:"super-earth"},{k:"temperature",v:"hot"}],                                   reward:15, rp:3, chain:"m7", needDeep:true, needCore:true },
+  { id:"m14", tier:4, label:"Exotic Extraction", reqs:[{k:"resource",v:"iridium"}],                                                                   reward:22, rp:4, needCore:true },
+  { id:"m15", tier:4, label:"Helium-3 Harvest",  reqs:[{k:"resource",v:"frozen-helium3"}],                                                            reward:22, rp:4, needCore:true },
+  { id:"m16", tier:4, label:"Bio-Polymer Farm",  reqs:[{k:"resource",v:"bio-polymer"}],                                                               reward:24, rp:4, needCore:true },
+  { id:"d1",  tier:2, label:"NOVA TRIGGER",      reqs:[{k:"mass_class",v:"gas-giant"}],                                                               reward:20, rp:4, destructive:true },
+  { id:"d2",  tier:2, label:"MASS DRIVER TEST",  reqs:[{k:"gravity",v:"high"}],                                                                       reward:17, rp:3, destructive:true },
+  { id:"d3",  tier:3, label:"SINGULARITY DRILL", reqs:[{k:"mass_class",v:"super-earth"},{k:"temperature",v:"inferno"}],                               reward:30, rp:5, destructive:true, needDeep:true },
+  { id:"d4",  tier:3, label:"ANTIMATTER HARVEST",reqs:[{k:"radiation",v:"extreme"},{k:"magnetic",v:"strong"}],                                        reward:27, rp:5, destructive:true, needDeep:true },
+];
+
+var PROBE_NAMES = ["Alpha","Beta","Gamma","Delta","Epsilon","Zeta","Eta","Theta","Iota","Kappa","Lambda","Mu"];
+var _probeNameIdx = 0;
+function nextProbeName() { return PROBE_NAMES[_probeNameIdx++ % PROBE_NAMES.length]; }
+
+var PLANET_NAMES = ["Aethon","Brix","Calyx","Dorn","Eryx","Feln","Grath","Hova","Ixon","Jura",
+  "Keld","Lorn","Mave","Nox","Oryn","Peth","Quen","Rast","Sova","Teln","Uvex","Vorn","Weth","Xal","Yorn","Zeph",
+  "Arkon","Bleth","Cryn","Davel","Estor","Frix","Graven","Heln","Ivar","Jorath","Kaven","Lorex","Miren","Navel"];
+var _nameIdx = 0;
+var _pid = 0;
+function uid() { return ++_pid; }
+function nextPlanetName() { return PLANET_NAMES[_nameIdx++ % PLANET_NAMES.length] + "-" + (Math.floor(Math.random()*90)+10); }
+function randFrom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(arr) {
+  for(var i=arr.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var t=arr[i];arr[i]=arr[j];arr[j]=t;
+  }
+  return arr;
+}
+
+var state = {
+  fuel: 20,
+  rp: 4,
+  score: 0,
+  round: 1,
+  unknown: [],
+  charted: [],
+  missions: [],
+  selected: null,
+  selectedProbe: null,
+  completedMissions: [],
+  usedPlanets: {},
+  destroyedIds: {},
+  probes: [],
+  shopStock: [],
+  log: []
+};
+
+function makeProbe() {
+  return { id:uid(), name:nextProbeName(), modules:[], durability:5, maxDurability:5 };
+}
+function probeHas(probe, modId) { return probe.modules.indexOf(modId) >= 0; }
+function probeScanCost(probe, scanType) {
+  var base = scanType==="surface" ? 2 : scanType==="deep" ? 5 : 20;
+  if(probeHas(probe,"fuel-cell")) base = Math.max(1, base-2);
+  return base;
+}
+function probeSurfaceReveal(probe) { return probeHas(probe,"wide-array") ? 5 : 3; }
+
+// returns array of module labels blocking this probe from this planet
+function probeEnvBlockReasons(probe, planet) {
+  var reasons = [];
+  var seen = {};
+  PROP_KEYS.forEach(function(k) {
+    var gate = PROP_DEFS[k].gate;
+    if(!gate) return;
+    var val = planet.props[k];
+    if(!val) return;
+    var needed = gate[val];
+    if(needed && !probeHas(probe, needed) && !seen[needed]) {
+      seen[needed] = true;
+      reasons.push(MODULE_DEFS[needed].label);
+    }
+  });
+  return reasons;
+}
+
+function probeCanEnv(probe, planet) {
+  return probeEnvBlockReasons(probe, planet).length === 0;
+}
+
+function generatePlanet(id, name) {
+  var props = {};
+  PROP_KEYS.forEach(function(k) { props[k] = randFrom(PROP_DEFS[k].values); });
+  return { id:id, name:name, props:props, resource:randFrom(RESOURCE_POOL), scanTier:0, visibleProps:{}, blockReasons:[] };
+}
+
+function doSurfaceScanWith(probe, planet) {
+  var keys = PROP_KEYS.slice(); shuffle(keys);
+  var visible = {};
+  keys.slice(0, probeSurfaceReveal(probe)).forEach(function(k){ visible[k]=planet.props[k]; });
+  planet.visibleProps = visible;
+  planet.scanTier = 0;
+  planet.blockReasons = [];
+}
+
+function doDeepScanWith(probe, planet) {
+  var visible = {};
+  PROP_KEYS.forEach(function(k){ visible[k]=planet.props[k]; });
+  planet.visibleProps = visible;
+  planet.scanTier = 1;
+  planet.blockReasons = [];
+}
+
+function doCoreScanWith(probe, planet) {
+  var visible = {};
+  PROP_KEYS.forEach(function(k){ visible[k]=planet.props[k]; });
+  visible["resource"] = planet.resource;
+  planet.visibleProps = visible;
+  planet.scanTier = 2;
+  planet.blockReasons = [];
+}
+
+function damageProbe(probe, amount) {
+  probe.durability = Math.max(0, probe.durability - amount);
+  if(probe.durability === 0) addLog("!! Probe " + probe.name + " destroyed.");
+}
+
+function planetValidForMission(planet, mission) {
+  if(state.destroyedIds[planet.id]) return false;
+  if(state.usedPlanets[planet.id] && state.usedPlanets[planet.id] > state.round) return false;
+  if(planet.scanTier < 0) return false;
+  if(mission.needDeep && planet.scanTier < 1) return false;
+  if(mission.needCore && planet.scanTier < 2) return false;
+  return mission.reqs.every(function(r){ return planet.visibleProps[r.k]===r.v; });
+}
+
+function buildMissionPool(round) {
+  var normal = MISSION_TEMPLATES.filter(function(m){
+    if(m.destructive) return false;
+    if(state.completedMissions.indexOf(m.id)>=0) return false;
+    if(m.chain && state.completedMissions.indexOf(m.chain)<0) return false;
+    if(m.tier===4 && round<4) return false;
+    if(m.tier===3 && round<3) return false;
+    if(m.tier===2 && round<2) return false;
+    return true;
+  });
+  var destructive = MISSION_TEMPLATES.filter(function(m){
+    if(!m.destructive) return false;
+    if(state.completedMissions.indexOf(m.id)>=0) return false;
+    if(m.tier===3 && round<3) return false;
+    return true;
+  });
+  var pool = [];
+  var t1 = normal.filter(function(m){return m.tier===1;});
+  if(t1.length) pool.push(randFrom(t1));
+  shuffle(normal);
+  normal.forEach(function(m){ if(pool.length<4 && pool.indexOf(m)<0) pool.push(m); });
+  if(destructive.length && Math.random()<0.35) {
+    var d = randFrom(destructive);
+    if(pool.length>=4) pool[3]=d; else pool.push(d);
+  }
+  return pool;
+}
+
+function buildShopStock() {
+  var ids = ALL_MODULE_IDS.slice(); shuffle(ids);
+  state.shopStock = ids.slice(0,5);
+}
+
+function addLog(msg) {
+  state.log.unshift(msg);
+  if(state.log.length>20) state.log.pop();
+}
+
+function getProbe(id) { return state.probes.find(function(p){return p.id===id;}); }
+function getSelectedProbe() { return state.selectedProbe ? getProbe(state.selectedProbe) : null; }
+function liveProbes() { return state.probes.filter(function(p){return p.durability>0;}); }
+
+function init() {
+  state.probes.push(makeProbe());
+  state.probes.push(makeProbe());
+  state.selectedProbe = state.probes[0].id;
+  for(var i=0;i<5;i++) state.unknown.push({id:uid(), name:nextPlanetName()});
+  state.missions = buildMissionPool(1);
+  buildShopStock();
+  render();
+}
+
+// ---- ACTIONS ----
+
+function doSelectProbe(probeId) { state.selectedProbe = probeId; render(); }
+
+function doSurfaceScan(unknownId) {
+  var probe = getSelectedProbe();
+  if(!probe || probe.durability<=0) { addLog("Select a functional probe first."); render(); return; }
+  var idx = -1;
+  state.unknown.forEach(function(u,i){ if(u.id===unknownId) idx=i; });
+  if(idx<0) return;
+  var u = state.unknown[idx];
+  var cost = probeScanCost(probe,"surface");
+  if(state.fuel<cost) { addLog("Need "+cost+" fuel for surface scan."); render(); return; }
+
+  var planet = generatePlanet(u.id, u.name);
+  state.unknown.splice(idx,1);
+  state.fuel -= cost;
+
+  if(!probeCanEnv(probe, planet)) {
+    var reasons = probeEnvBlockReasons(probe, planet);
+    planet.scanTier = -1;
+    planet.blockReasons = reasons;
+    planet.visibleProps = {};
+    damageProbe(probe, 1);
+    state.charted.push(planet);
+    addLog("Probe "+probe.name+" blocked at "+planet.name+": needs "+reasons.join(", ")+". -"+cost+" fuel.");
+    render(); return;
+  }
+
+  doSurfaceScanWith(probe, planet);
+  damageProbe(probe, 1);
+  state.charted.push(planet);
+  addLog("Probe "+probe.name+" scanned "+planet.name+" (surface, "+probeSurfaceReveal(probe)+" props). -"+cost+" fuel.");
+  render();
+}
+
+function doDeepScan(planetId) {
+  var probe = getSelectedProbe();
+  if(!probe||probe.durability<=0) { addLog("Select a functional probe first."); render(); return; }
+  if(!probeHas(probe,"deep-drill")) { addLog("Probe "+probe.name+" needs Deep Drill."); render(); return; }
+  var planet = state.charted.find(function(p){return p.id===planetId;});
+  if(!planet||planet.scanTier!==0) return;
+  var cost = probeScanCost(probe,"deep");
+  if(state.fuel<cost) { addLog("Need "+cost+" fuel."); render(); return; }
+  state.fuel -= cost;
+  doDeepScanWith(probe, planet);
+  damageProbe(probe, 1);
+  addLog("Probe "+probe.name+" deep scan: "+planet.name+". -"+cost+" fuel.");
+  render();
+}
+
+function doCoreScan(planetId) {
+  var probe = getSelectedProbe();
+  if(!probe||probe.durability<=0) { addLog("Select a functional probe first."); render(); return; }
+  if(!probeHas(probe,"seismic-core")) { addLog("Probe "+probe.name+" needs Seismic Core."); render(); return; }
+  var planet = state.charted.find(function(p){return p.id===planetId;});
+  if(!planet||planet.scanTier!==1) { addLog("Need deep scan first."); render(); return; }
+  var cost = probeScanCost(probe,"core");
+  if(state.fuel<cost) { addLog("Need "+cost+" fuel."); render(); return; }
+  state.fuel -= cost;
+  doCoreScanWith(probe, planet);
+  damageProbe(probe, 2);
+  addLog("Probe "+probe.name+" core scan: "+planet.name+" resource="+planet.resource+". -"+cost+" fuel.");
+  render();
+}
+
+function doRepairProbe(probeId) {
+  var probe = getProbe(probeId);
+  if(!probe) return;
+  var missing = probe.maxDurability - probe.durability;
+  if(missing<=0) { addLog("Already at full durability."); render(); return; }
+  if(state.fuel<missing) { addLog("Need "+missing+" fuel to repair "+probe.name+"."); render(); return; }
+  state.fuel -= missing;
+  probe.durability = probe.maxDurability;
+  addLog("Repaired probe "+probe.name+". -"+missing+" fuel.");
+  render();
+}
+
+function doBuyProbe() {
+  var cost = 8;
+  if(state.fuel<cost) { addLog("Need "+cost+" fuel to build new probe."); render(); return; }
+  state.fuel -= cost;
+  var p = makeProbe();
+  state.probes.push(p);
+  addLog("Built new probe: "+p.name+". -"+cost+" fuel.");
+  render();
+}
+
+function doBuyModule(modId, probeId) {
+  var mod = MODULE_DEFS[modId];
+  var probe = getProbe(probeId);
+  if(!mod||!probe) return;
+  if(probeHas(probe,modId)) { addLog("Already installed."); render(); return; }
+  if(mod.requires && !probeHas(probe,mod.requires)) {
+    addLog(mod.label+" requires "+MODULE_DEFS[mod.requires].label+" on same probe."); render(); return;
+  }
+  if(state.rp<mod.cost) { addLog("Need "+mod.cost+" RP for "+mod.label+"."); render(); return; }
+  state.rp -= mod.cost;
+  probe.modules.push(modId);
+  if(modId==="reinforced") { probe.maxDurability+=3; probe.durability+=3; }
+  addLog("Installed "+mod.label+" on probe "+probe.name+". -"+mod.cost+" RP.");
+  render();
+}
+
+function doSelectMission(missionId) {
+  state.selected = (state.selected===missionId) ? null : missionId;
+  render();
+}
+
+function doCommit() {
+  if(!state.selected) return;
+  var mission = state.missions.find(function(m){return m.id===state.selected;});
+  if(!mission) return;
+  var valid = state.charted.filter(function(p){ return planetValidForMission(p,mission); });
+  if(!valid.length) { addLog("No valid planet for: "+mission.label); render(); return; }
+  var chosen = valid[0];
+
+  if(mission.destructive) {
+    state.destroyedIds[chosen.id] = true;
+    addLog("!! "+chosen.name+" DESTROYED — "+mission.label);
+  } else {
+    state.usedPlanets[chosen.id] = state.round+2;
+  }
+
+  state.completedMissions.push(mission.id);
+  state.score += mission.reward;
+  state.fuel += mission.reward;
+  state.rp += mission.rp;
+  addLog("Mission complete: "+mission.label+" | +"+mission.reward+" fuel, +"+mission.rp+" RP");
+  state.missions = state.missions.filter(function(m){return m.id!==mission.id;});
+  state.selected = null;
+  state.unknown.push({id:uid(), name:nextPlanetName()});
+  render();
+}
+
+function doNextRound() {
+  state.round++;
+  state.missions = buildMissionPool(state.round);
+  state.selected = null;
+  state.unknown.push({id:uid(), name:nextPlanetName()});
+  state.unknown.push({id:uid(), name:nextPlanetName()});
+  buildShopStock();
+  addLog("--- Round "+state.round+" ---");
+  render();
+}
+
+// ---- RENDER ----
+
+function render() {
+  document.getElementById("status").textContent =
+    "Round: "+state.round+"   Fuel: "+state.fuel+"   RP: "+state.rp+"   Score: "+state.score;
+  renderMissionsAndPlanets();
+  renderProbes();
+  renderUnknown();
+  renderLog();
+}
+
+function renderMissionsAndPlanets() {
+  // missions
+  var mEl = document.getElementById("mission-list");
+  var selMission = state.selected ? state.missions.find(function(m){return m.id===state.selected;}) : null;
+
+  mEl.innerHTML = state.missions.map(function(m){
+    var isSel = state.selected===m.id;
+    var chainNote = m.chain ? ' <span style="color:#a80">[chain]</span>' : '';
+    var deepNote  = m.needDeep ? ' <span style="color:#55a">[deep]</span>' : '';
+    var coreNote  = m.needCore ? ' <span style="color:#a55">[core]</span>' : '';
+    var destNote  = m.destructive ? ' <span class="warn">[DESTROYS]</span>' : '';
+    var reqsHtml = m.reqs.map(function(r){
+      var met = state.charted.some(function(p){ return planetValidForMission(p,m); });
+      return '<span class="'+(met?"req-met":"req-unmet")+'">'+r.k+'='+r.v+'</span>';
+    }).join(", ");
+    var cls = "mission-card"+(isSel?" selected":"")+(m.chain?" chained":"")+(m.destructive?" destructive":"");
+    return '<div class="'+cls+'" onclick="doSelectMission(\''+m.id+'\')">' +
+      '<b>T'+m.tier+' '+m.label+'</b>'+chainNote+deepNote+coreNote+destNote+
+      ' <span style="color:#282">+'+m.reward+'f</span> <span style="color:#55a">+'+m.rp+'RP</span><br>'+
+      reqsHtml+
+    '</div>';
+  }).join("") || "<i>No missions available.</i>";
+
+  var canCommit = false;
+  if(selMission) canCommit = state.charted.some(function(p){ return planetValidForMission(p,selMission); });
+  document.getElementById("btn-commit").disabled = !canCommit;
+
+  // planets — valid ones first when mission selected
+  var probe = getSelectedProbe();
+  var probeOk = probe && probe.durability>0;
+
+  var sorted = state.charted.slice();
+  if(selMission) {
+    sorted.sort(function(a,b){
+      var av = planetValidForMission(a,selMission)?0:1;
+      var bv = planetValidForMission(b,selMission)?0:1;
+      return av-bv;
+    });
+  }
+
+  var pEl = document.getElementById("planet-list");
+  if(!sorted.length) { pEl.innerHTML="<i>none charted</i>"; return; }
+
+  pEl.innerHTML = sorted.map(function(p){
+    var isDestroyed = !!state.destroyedIds[p.id];
+    var isBlocked   = p.scanTier===-1;
+    var isMatch     = !isDestroyed && !isBlocked && selMission && planetValidForMission(p,selMission);
+    var locked      = !isDestroyed && state.usedPlanets[p.id] && state.usedPlanets[p.id]>state.round;
+
+    var tierLabel = isDestroyed ? "DESTROYED" : isBlocked ? "BLOCKED" : ["SURFACE","DEEP","CORE"][p.scanTier];
+
+    var propsHtml = "";
+    if(isDestroyed) {
+      propsHtml = '<span style="color:#a00">Destroyed.</span>';
+    } else if(isBlocked) {
+      propsHtml = '<span style="color:#a60">Needs: '+p.blockReasons.join(", ")+'</span>';
+    } else {
+      propsHtml = PROP_KEYS.map(function(k){
+        if(p.visibleProps[k]) return '<span class="prop"><b>'+k+':</b> '+p.visibleProps[k]+'</span>';
+        return '<span class="hidden-prop">'+k+':?</span>';
+      }).join("");
+      if(p.visibleProps["resource"]) propsHtml += '<span class="prop"><b>resource:</b> '+p.visibleProps["resource"]+'</span>';
+    }
+
+    var scanBtns = "";
+    if(!isDestroyed && !isBlocked && probeOk) {
+      if(p.scanTier===0) {
+        var dc = probeScanCost(probe,"deep");
+        var canDeep = probeHas(probe,"deep-drill") && state.fuel>=dc;
+        scanBtns = '<button onclick="doDeepScan('+p.id+')" '+(canDeep?"":"disabled")+'>Deep ('+dc+' fuel)</button>';
+      }
+      if(p.scanTier===1) {
+        var cc = probeScanCost(probe,"core");
+        var canCore = probeHas(probe,"seismic-core") && state.fuel>=cc;
+        scanBtns = '<button onclick="doCoreScan('+p.id+')" '+(canCore?"":"disabled")+'>Core ('+cc+' fuel)</button>';
+      }
+    }
+
+    var cardCls = "planet-card"+(isMatch?" match":"")+(isDestroyed?" destroyed":"")+(isBlocked?" blocked":"");
+    return '<div class="'+cardCls+'">' +
+      '<b>'+p.name+'</b> <span class="tier-badge">'+tierLabel+'</span>'+
+      (locked?' <span style="color:#a60">[in use]</span>':'')+
+      (isMatch?' <span style="color:#282">✓ valid</span>':'')+
+      '<br>'+propsHtml+
+      (scanBtns?'<br>'+scanBtns:'')+
+    '</div>';
+  }).join("");
+}
+
+function renderProbes() {
+  var probeEl = document.getElementById("probe-list");
+  var live = liveProbes();
+
+  probeEl.innerHTML = live.map(function(probe){
+    var isSel = state.selectedProbe===probe.id;
+    var cls = "probe-card"+(isSel?" selected-probe":"")+(probe.durability<probe.maxDurability?" worn":"");
+    var durBar = "";
+    for(var i=0;i<probe.maxDurability;i++) durBar += (i<probe.durability?"█":"░");
+    var modsHtml = probe.modules.length
+      ? probe.modules.map(function(m){ return '<span class="mod-tag">'+MODULE_DEFS[m].label+'</span>'; }).join("")
+      : '<span style="color:#aaa">no modules</span>';
+    var repairCost = probe.maxDurability - probe.durability;
+    var repairBtn = repairCost>0
+      ? '<button onclick="doRepairProbe('+probe.id+')" '+(state.fuel<repairCost?"disabled":"")+'>Repair ('+repairCost+' fuel)</button>'
+      : '';
+    return '<div class="'+cls+'" onclick="doSelectProbe('+probe.id+')">' +
+      '<b>'+probe.name+'</b>'+(isSel?' <span style="color:#44a">[active]</span>':'')+
+      '<br>'+durBar+' '+probe.durability+'/'+probe.maxDurability+
+      '<br>'+modsHtml+
+      (repairBtn?'<br>'+repairBtn:'')+
+    '</div>';
+  }).join("") || "<i>No probes.</i>";
+
+  // sync selectedProbe if dead
+  if(state.selectedProbe && !live.find(function(p){return p.id===state.selectedProbe;})) {
+    state.selectedProbe = live.length ? live[0].id : null;
+  }
+
+  var probe = getSelectedProbe();
+  var shopEl = document.getElementById("shop-list");
+  var buyBtn = '<button onclick="doBuyProbe()" '+(state.fuel<8?"disabled":"")+'>Build New Probe (8 fuel)</button><br><br>';
+
+  var shopHtml = state.shopStock.map(function(modId){
+    var mod = MODULE_DEFS[modId];
+    var alreadyHas = probe && probeHas(probe,modId);
+    var reqOk = !mod.requires || (probe && probeHas(probe,mod.requires));
+    var canBuy = probe && !alreadyHas && state.rp>=mod.cost && reqOk;
+    var reqNote = mod.requires && !reqOk ? ' <span style="color:#a60">[needs '+MODULE_DEFS[mod.requires].label+']</span>' : '';
+    return '<div class="shop-item">' +
+      '<b>'+mod.label+'</b> <span style="color:#55a">('+mod.cost+' RP)</span>'+reqNote+
+      '<br><span style="color:#555">'+mod.desc+'</span><br>'+
+      (alreadyHas
+        ? '<span style="color:#4a4">✓ on '+probe.name+'</span>'
+        : '<button onclick="doBuyModule(\''+modId+'\','+(probe?probe.id:0)+')" '+(canBuy?"":"disabled")+'>Install on '+(probe?probe.name:"—")+'</button>')+
+    '</div>';
+  }).join("");
+
+  shopEl.innerHTML = buyBtn + shopHtml;
+}
+
+function renderUnknown() {
+  var el = document.getElementById("unknown-list");
+  var probe = getSelectedProbe();
+  var probeOk = probe && probe.durability>0;
+  el.innerHTML = state.unknown.map(function(u){
+    var cost = probe ? probeScanCost(probe,"surface") : 2;
+    return '<div class="unknown-card"><b>'+u.name+'</b><br>' +
+      '<button onclick="doSurfaceScan('+u.id+')" '+(probeOk&&state.fuel>=cost?"":"disabled")+'>Scan ('+cost+' fuel)</button>' +
+    '</div>';
+  }).join("") || "<i>none</i>";
+}
+
+function renderLog() {
+  document.getElementById("log").innerHTML = state.log.join("<br>");
+}
+
+document.getElementById("btn-commit").onclick = doCommit;
+document.getElementById("btn-next").onclick = doNextRound;
+
+init();
+</script>
+</body>
+</html>
+```
+
+Changes made:
+- **Layout**: missions top-left, planets bottom-left, probes middle, unknowns right
+- **Valid planets sort to top** when a mission is selected
+- **Blocked planets** now show exactly which modules are needed (stored on planet at scan time, not re-derived from hidden props)
+- **Dead probes removed** from fleet display, `selectedProbe` auto-reassigns to next live probe
+
+q:
+please write me out gameplay description for what we have achieved

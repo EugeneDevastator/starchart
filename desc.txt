@@ -1,0 +1,85 @@
+Aye Captain!
+
+## Star Chart — Gameplay Description
+
+You are a deep-space survey operator. You run a fleet of probes, chart unknown systems, and fulfill contracts from organizations that need specific planetary conditions. Every decision costs something and leaves a mark.
+
+---
+
+## Resources
+
+**Fuel** is your universal currency. You spend it to scan planets, repair probes, and build new probes. You earn it by completing missions. Running dry ends your ability to act.
+
+**Research Points (RP)** come from completed missions. You spend them in the Marketplace to install modules on probes. RP cannot be earned any other way.
+
+---
+
+## The Core Loop
+
+Each round you have a set of missions on offer. Each mission demands a planet with specific properties — atmosphere type, gravity, temperature, radiation level, and so on. Your job is to find a planet that matches, then commit the mission.
+
+To find matching planets you send probes into unknown systems.
+
+**Surface scan** costs 2 fuel and reveals 3 of a planet's 8 properties at random. You see partial information and must decide whether to invest further.
+
+**Deep scan** costs 5 fuel and requires a Deep Drill module on the active probe. It reveals all 8 properties. Required for tier 3 missions.
+
+**Core scan** costs 20 fuel and requires a Seismic Core module (which itself requires Deep Drill). It reveals the planet's hidden resource type. Required for tier 4 missions and resource-specific contracts.
+
+Every scan costs the active probe 1 durability. Core scans cost 2. When durability hits zero the probe is gone.
+
+---
+
+## Probe Management
+
+You start with two probes. Each probe is independent — modules installed on one do nothing for another.
+
+You select one active probe at a time. All scan actions use that probe.
+
+Probes wear down. You repair them with fuel (1 fuel per missing durability point). You build new probes for 8 fuel.
+
+The tension: a probe with good modules is worth repairing. A bare probe is cheap to replace but weak.
+
+---
+
+## Modules and the Marketplace
+
+Each round the Marketplace offers 5 randomly selected modules. You buy them with RP and they install onto your currently selected probe.
+
+**Environment modules** (Heat Shield, Cryo Shell, Rad Filter, Atmo Piercer) let your probe survive hostile planet types. Without the right module, the probe takes damage on contact and the planet is logged as blocked — you see what module you needed, but the scan fuel is already spent.
+
+**Scan modules** (Deep Drill, Seismic Core) unlock deeper scan tiers. Seismic Core requires Deep Drill on the same probe.
+
+**Utility modules** (Fuel Cell, Wide Array, Reinforced Hull) improve efficiency. Fuel Cell cuts scan costs by 2. Wide Array reveals 5 properties on surface scan instead of 3. Reinforced Hull adds 3 max durability.
+
+Because modules are per-probe, you face a specialization decision: build one probe that can do everything, or run specialists — one for hostile environments, one for deep scanning.
+
+---
+
+## Missions
+
+Four missions are available each round, drawn from a tiered pool.
+
+Tier 1 missions want one property. Tier 2 want two. Tier 3 want three and require deep scan. Tier 4 want a specific resource and require core scan.
+
+**Chain missions** only appear after you complete a prerequisite mission. They pay more and represent escalating contracts with the same client.
+
+**Destructive missions** appear randomly, roughly one in three rounds. They pay very high fuel and RP but the planet used is permanently destroyed. It stays in your chart as a tombstone. You feel the loss every time you scroll past it.
+
+Completing a mission locks that planet for two rounds. You cannot reuse it immediately.
+
+---
+
+## Information as the Game
+
+You never know what a planet holds until you scan it. Surface scans give partial data. You are always working with incomplete information and deciding how much to invest to complete the picture.
+
+A planet blocked by a missing module is not lost — it is a future opportunity once you buy that module. But the fuel you spent getting there is gone.
+
+Missions rotate each round. A planet you scanned last round might match perfectly this round, or might never match anything. The catalog of charted planets is your strategic asset. Building it carefully — knowing when to go deeper versus moving on — is the skill.
+
+---
+
+## Win Condition
+
+There is no hard end. Score accumulates. The pressure is self-imposed: can you build an efficient enough operation to tackle tier 4 contracts before your probe fleet degrades and your fuel runs out?

@@ -1,0 +1,51 @@
+body { font-family: monospace; background: #f5f5f0; color: #111; margin: 0; font-size: 14px; }
+#topbar { background: #e8e8e0; border-bottom: 1px solid #bbb; padding: 8px 16px; display: flex; align-items: center; gap: 12px; }
+#topbar .status { margin-left: auto; font-weight: bold; }
+.screen { display: none; padding: 16px; }
+.screen.active { display: block; }
+.row { display: flex; gap: 16px; flex-wrap: wrap; }
+.panel { background: #fff; border: 1px solid #ccc; padding: 12px; min-width: 220px; flex: 1; overflow-y: auto; box-sizing: border-box; }
+.panel-tall { max-height: calc(100vh - 160px); }
+.panel-outcome { margin-top: 16px; min-height: 80px; }
+button { font-family: monospace; font-size: 13px; cursor: pointer; padding: 4px 10px; margin: 2px; border: 1px solid #888; background: #eee; }
+button:hover { background: #ddd; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.active-screen { background: #ccc; border-color: #555; font-weight: bold; }
+button.primary { background: #c8e8c8; border-color: #4a4; }
+button.primary:hover { background: #b0d8b0; }
+button.primary:disabled { opacity: 0.4; }
+button.advance { background: #c8d8e8; border-color: #44a; font-weight: bold; }
+button.advance:hover { background: #b0c8d8; }
+.planet-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 8px; background: #fafafa; }
+.planet-card.match { border-color: #4a4; background: #f0fff0; }
+.planet-card.sel { border-color: #44a; background: #f0f0ff; }
+.planet-card.destroyed { border-color: #a00; background: #fff0f0; opacity: 0.6; }
+.planet-card.transit { border-color: #a80; background: #fffaf0; }
+.mission-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 8px; cursor: pointer; background: #fafafa; }
+.mission-card:hover { background: #f0f0f0; }
+.mission-card.sel { border-color: #44a; background: #f0f0ff; }
+.mission-card.destructive { border-left: 3px solid #a00; }
+.mission-card.chained { border-left: 3px solid #a80; }
+.mission-card.expiring { border-left: 3px solid #a60; }
+.entity-card { border: 1px solid #bbb; padding: 8px; margin-bottom: 6px; background: #fafafa; cursor: pointer; }
+.entity-card:hover { background: #f0f0f0; }
+.entity-card.sel { border-color: #44a; background: #f0f0ff; }
+.entity-card.dead { opacity: 0.6; border-color: #a00; }
+.entity-card.worn { border-color: #a80; }
+.entity-card.increw { border-color: #4a4; background: #f0fff0; }
+.shop-item { border: 1px solid #bbb; padding: 6px; margin-bottom: 6px; background: #fafafa; }
+.crew-slot { border: 2px dashed #aaa; padding: 6px; margin-bottom: 6px; background: #f8f8f8; }
+.crew-slot.filled { border-color: #4a4; border-style: solid; background: #f0fff0; }
+.crew-slot.empty { border-color: #a00; background: #fff8f8; }
+.tier-badge { display: inline-block; padding: 1px 5px; font-size: 11px; border: 1px solid #999; margin-left: 4px; background: #eee; }
+.prop { display: inline-block; margin-right: 6px; }
+.prop-hidden { display: inline-block; margin-right: 6px; color: #bbb; }
+.req-ok { color: #282; font-weight: bold; }
+.req-no { color: #a22; }
+.warn { color: #a00; font-weight: bold; }
+.mod-tag { display: inline-block; font-size: 11px; border: 1px solid #888; padding: 0 4px; margin: 1px; background: #e8e8ff; }
+#log { font-size: 12px; color: #555; padding: 4px 16px 6px; max-height: 64px; overflow-y: auto; border-top: 1px solid #ddd; background: #fafafa; }
+hr { border: none; border-top: 1px solid #ddd; margin: 10px 0; }
+.outcome-box { border: 2px solid #4a4; background: #f0fff0; padding: 12px; }
+.outcome-box.fail { border-color: #a00; background: #fff0f0; }
+.outcome-box.destructive { border-color: #a00; background: #fff0f0; color: #600; }

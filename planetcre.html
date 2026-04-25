@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Star Chart</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="topbar">
+  <b>Star Chart</b>
+  <button id="btn-s1" class="active-screen" onclick="showScreen(1)">① Exploration</button>
+  <button id="btn-s2" onclick="showScreen(2)">② Mission</button>
+  <button id="btn-start" class="primary" disabled onclick="doStartMission()">▶ Start Mission</button>
+  <span class="status" id="status-bar"></span>
+</div>
+
+<div class="screen active" id="screen1">
+  <div class="row">
+    <div class="panel panel-tall">
+      <b>Unknown Systems</b>
+      <div id="s1-unknown"></div>
+    </div>
+    <div class="panel panel-tall">
+      <b>Charted Planets</b>
+      <div id="s1-charted"></div>
+    </div>
+    <div class="panel panel-tall">
+      <b>Scanner Fleet</b>
+      <div id="s1-fleet"></div>
+      <hr>
+      <b>Scan Equipment Shop</b>
+      <div id="s1-shop"></div>
+    </div>
+    <div class="panel panel-tall">
+      <b>Missions</b>
+      <div id="s1-missions"></div>
+      <hr>
+      <button class="advance" onclick="doAdvanceTurn()">⏩ Advance Turn (+2 fuel)</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen2">
+  <div class="row">
+    <div class="panel panel-tall" id="p2-planet">
+      <b>Target Planet</b>
+      <div id="s2-planet"></div>
+    </div>
+    <div class="panel panel-tall" id="p2-crew">
+      <b>Crew Assembly</b>
+      <div id="s2-crew"></div>
+    </div>
+    <div class="panel panel-tall" id="p2-inv">
+      <b>Inventory</b>
+      <div id="s2-inv"></div>
+      <hr>
+      <b>Shop</b>
+      <div id="s2-shop"></div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="panel panel-outcome">
+      <b>Mission Outcome</b>
+      <div id="s2-outcome"><i>No mission run yet this session.</i></div>
+    </div>
+  </div>
+</div>
+
+<div id="log"></div>
+
+<script src="game-data.js"></script>
+<script src="game-api.js"></script>
+<script src="game-ui.js"></script>
+<script>init();</script>
+</body>
+</html>
